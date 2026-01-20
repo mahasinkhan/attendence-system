@@ -1,0 +1,143 @@
+// Prisma Schema for PostgreSQL
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Employee Model
+model Employee {
+  id                String    @id @default(uuid())
+  employeeId        String    @unique // Custom Employee ID (e.g., EMP001)
+  firstName         String
+  lastName          String
+  email             String    @unique
+  password          String    // Hashed password
+  phone             String?
+  dateOfBirth       DateTime?
+  dateOfJoining     DateTime  @default(now())
+  department        String?
+  designation       String?
+  
+  // Face Recognition
+  faceImageUrl      String?   // S3 URL
+  faceImageKey      String?   // S3 Key
+  faceEncodingId    String?   // AWS Rekognition Face ID
+  
+  // Role & Status
+  role              Role      @default(EMPLOYEE)
+  isActive          Boolean   @default(true)
+  isVerified        Boolean   @default(false)
+  
+  // Salary Information
+  perDaySalary      Float?
+  perHourSalary     Float?
+  
+  // Timestamps
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  
+  // Relations
+  salaryRecords     Salary[]
+  
+  @@index([employeeId])
+  @@index([email])
+  @@map("employees")
+}
+
+// Admin Model
+model Admin {
+  id                String    @id @default(uuid())
+  username          String    @unique
+  email             String    @unique
+  password          String    // Hashed password
+  fullName          String
+  role              Role      @default(ADMIN)
+  isActive          Boolean   @default(true)
+  
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  
+  @@map("admins")
+}
+
+// Salary Model
+model Salary {
+  id                String    @id @default(uuid())
+  employeeId        String
+  employee          Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  
+  month             Int       // 1-12
+  year              Int
+  
+  totalWorkingDays  Int
+  presentDays       Int
+  absentDays        Int
+  halfDays          Int       @default(0)
+  totalWorkingHours Float     @default(0)
+  
+  basicSalary       Float
+  bonuses           Float     @default(0)
+  deductions        Float     @default(0)
+  netSalary         Float
+  
+  isPaid            Boolean   @default(false)
+  paidOn            DateTime?
+  
+  remarks           String?
+  
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  
+  @@unique([employeeId, month, year])
+  @@index([employeeId])
+  @@index([month, year])
+  @@map("salaries")
+}
+
+// Geo-Fence Configuration
+model GeoFence {
+  id                String    @id @default(uuid())
+  locationName      String
+  latitude          Float
+  longitude         Float
+  radiusMeters      Float     @default(200)
+  
+  isActive          Boolean   @default(true)
+  
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  
+  @@map("geo_fences")
+}
+
+// System Configuration
+model SystemConfig {
+  id                String    @id @default(uuid())
+  key               String    @unique
+  value             String
+  description       String?
+  
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  
+  @@map("system_configs")
+}
+
+// Enums
+enum Role {
+  SUPER_ADMIN
+  ADMIN
+  EMPLOYEE
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  HALF_DAY
+  LEAVE
+  HOLIDAY
+}
