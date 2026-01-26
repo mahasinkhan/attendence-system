@@ -1,0 +1,78 @@
+version: '3.8'
+
+services:
+  # MongoDB Database
+  mongodb:
+    image: mongo:6
+    container_name: attendance-mongodb
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: admin123
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+    networks:
+      - attendance-network
+    healthcheck:
+      test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/test --quiet
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Node.js Backend
+  backend:
+    build:
+      context: ./backend/node-service
+      dockerfile: Dockerfile
+    container_name: attendance-backend
+    environment:
+      NODE_ENV: production
+      PORT: 5000
+      DATABASE_URL: ${DATABASE_URL}  # Your Neon DB connection string
+      MONGODB_URI: mongodb://admin:admin123@mongodb:27017/attendance_logs?authSource=admin
+      PYTHON_SERVICE_URL: http://python-service:8000
+    ports:
+      - "5000:5000"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    networks:
+      - attendance-network
+    restart: unless-stopped
+
+  # Python Face Recognition Service
+  python-service:
+    build:
+      context: ./backend/python-service
+      dockerfile: Dockerfile
+    container_name: attendance-python
+    environment:
+      HOST: 0.0.0.0
+      PORT: 8000
+    ports:
+      - "8000:8000"
+    networks:
+      - attendance-network
+    restart: unless-stopped
+
+  # Frontend (Nginx)
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: attendance-frontend
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+    networks:
+      - attendance-network
+    restart: unless-stopped
+
+networks:
+  attendance-network:
+    driver: bridge
+
+volumes:
+  mongodb_data:

@@ -10,37 +10,38 @@ datasource db {
 
 // Employee Model
 model Employee {
-  id                String    @id @default(uuid())
-  employeeId        String    @unique // Custom Employee ID (e.g., EMP001)
+  id                String         @id @default(uuid())
+  employeeId        String         @unique // Custom Employee ID (e.g., EMP001)
   firstName         String
   lastName          String
-  email             String    @unique
-  password          String    // Hashed password
+  email             String         @unique
+  password          String         // Hashed password
   phone             String?
   dateOfBirth       DateTime?
-  dateOfJoining     DateTime  @default(now())
+  dateOfJoining     DateTime       @default(now())
   department        String?
   designation       String?
   
   // Face Recognition
-  faceImageUrl      String?   // S3 URL
-  faceImageKey      String?   // S3 Key
-  faceEncodingId    String?   // AWS Rekognition Face ID
+  faceImageUrl      String?        // S3 URL
+  faceImageKey      String?        // S3 Key
+  faceEncodingId    String?        // AWS Rekognition Face ID
   
   // Role & Status
-  role              Role      @default(EMPLOYEE)
-  isActive          Boolean   @default(true)
-  isVerified        Boolean   @default(false)
+  role              Role           @default(EMPLOYEE)
+  isActive          Boolean        @default(true)
+  isVerified        Boolean        @default(false)
   
   // Salary Information
   perDaySalary      Float?
   perHourSalary     Float?
   
   // Timestamps
-  createdAt         DateTime  @default(now())
-  updatedAt         DateTime  @updatedAt
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
   
   // Relations
+  attendanceRecords Attendance[]
   salaryRecords     Salary[]
   
   @@index([employeeId])
@@ -50,47 +51,84 @@ model Employee {
 
 // Admin Model
 model Admin {
-  id                String    @id @default(uuid())
-  username          String    @unique
-  email             String    @unique
-  password          String    // Hashed password
+  id                String         @id @default(uuid())
+  username          String         @unique
+  email             String         @unique
+  password          String         // Hashed password
   fullName          String
-  role              Role      @default(ADMIN)
-  isActive          Boolean   @default(true)
+  role              AdminRole      @default(ADMIN)
+  isActive          Boolean        @default(true)
   
-  createdAt         DateTime  @default(now())
-  updatedAt         DateTime  @updatedAt
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
   
   @@map("admins")
 }
 
+// Attendance Model
+model Attendance {
+  id                String         @id @default(uuid())
+  employeeId        String
+  employee          Employee       @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  
+  attendanceDate    DateTime       // Date of attendance
+  loginTime         DateTime?      // When employee logged in
+  logoutTime        DateTime?      // When employee logged out
+  
+  // Location verification
+  loginLatitude     Float?         // GPS latitude at login
+  loginLongitude    Float?         // GPS longitude at login
+  logoutLatitude    Float?         // GPS latitude at logout
+  logoutLongitude   Float?         // GPS longitude at logout
+  
+  // Face verification
+  faceVerified      Boolean        @default(false)
+  faceVerificationTime DateTime?
+  
+  // Attendance data
+  workingHours      Float          @default(0)
+  status            AttendanceStatus @default(ABSENT)
+  
+  // Remarks
+  remarks           String?
+  
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+  
+  @@unique([employeeId, attendanceDate])
+  @@index([employeeId])
+  @@index([attendanceDate])
+  @@index([status])
+  @@map("attendances")
+}
+
 // Salary Model
 model Salary {
-  id                String    @id @default(uuid())
+  id                String         @id @default(uuid())
   employeeId        String
-  employee          Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  employee          Employee       @relation(fields: [employeeId], references: [id], onDelete: Cascade)
   
-  month             Int       // 1-12
+  month             Int            // 1-12
   year              Int
   
   totalWorkingDays  Int
   presentDays       Int
   absentDays        Int
-  halfDays          Int       @default(0)
-  totalWorkingHours Float     @default(0)
+  halfDays          Int            @default(0)
+  totalWorkingHours Float          @default(0)
   
   basicSalary       Float
-  bonuses           Float     @default(0)
-  deductions        Float     @default(0)
+  bonuses           Float          @default(0)
+  deductions        Float          @default(0)
   netSalary         Float
   
-  isPaid            Boolean   @default(false)
+  isPaid            Boolean        @default(false)
   paidOn            DateTime?
   
   remarks           String?
   
-  createdAt         DateTime  @default(now())
-  updatedAt         DateTime  @updatedAt
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
   
   @@unique([employeeId, month, year])
   @@index([employeeId])
@@ -100,38 +138,41 @@ model Salary {
 
 // Geo-Fence Configuration
 model GeoFence {
-  id                String    @id @default(uuid())
-  locationName      String
+  id                String         @id @default(uuid())
+  locationName      String         @unique
   latitude          Float
   longitude         Float
-  radiusMeters      Float     @default(200)
+  radiusMeters      Float          @default(200)
   
-  isActive          Boolean   @default(true)
+  isActive          Boolean        @default(true)
   
-  createdAt         DateTime  @default(now())
-  updatedAt         DateTime  @updatedAt
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
   
   @@map("geo_fences")
 }
 
 // System Configuration
 model SystemConfig {
-  id                String    @id @default(uuid())
-  key               String    @unique
+  id                String         @id @default(uuid())
+  key               String         @unique
   value             String
   description       String?
   
-  createdAt         DateTime  @default(now())
-  updatedAt         DateTime  @updatedAt
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
   
   @@map("system_configs")
 }
 
 // Enums
 enum Role {
-  SUPER_ADMIN
   ADMIN
   EMPLOYEE
+}
+
+enum AdminRole {
+  ADMIN
 }
 
 enum AttendanceStatus {
@@ -140,4 +181,5 @@ enum AttendanceStatus {
   HALF_DAY
   LEAVE
   HOLIDAY
+  WEEKEND
 }
